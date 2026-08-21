@@ -10,7 +10,7 @@ function App() {
 
   useEffect(() => {
     axios
-      .get('http://localhost:5000/health')
+  .get(`${import.meta.env.VITE_API_URL}/health`)
       .then((response) => setStatus(response.data))
       .catch(() => setStatus('Backend not reachable'));
   }, []);
