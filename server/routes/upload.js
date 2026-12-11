@@ -1,6 +1,6 @@
 const express = require('express');
 const multer = require('multer');
-const pdfParse = require('pdf-parse');
+const {PDFParse} = require('pdf-parse');
 const mammoth = require('mammoth');
 const db = require('../db');
 const { chunkText } = require('../utils/chunkText');
@@ -13,15 +13,23 @@ const upload = multer({ storage: multer.memoryStorage() });
 async function extractText(file) {
   const ext = file.originalname.split('.').pop().toLowerCase();
 
-  if (ext === 'pdf') {
-    const data = await pdfParse(file.buffer);
-    return data.text;
-  }
+ if (ext === 'pdf') {
+    const parser = new PDFParse({ data: file.buffer });
 
-  if (ext === 'docx') {
-    const result = await mammoth.extractRawText({ buffer: file.buffer });
-    return result.value;
-  }
+    try {
+        const result = await parser.getText();
+        return result.text;
+    } finally {
+        await parser.destroy();
+    }
+}
+
+    if (ext === 'docx') {
+        const result = await mammoth.extractRawText({
+            buffer: file.buffer
+        });
+        return result.value;
+    }
 
   if (ext === 'txt') {
     return file.buffer.toString('utf-8');
