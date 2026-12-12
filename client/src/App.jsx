@@ -1,33 +1,53 @@
+
 import { useState, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import axios from 'axios';
-import UploadForm from './components/UploadForm';
-import DocumentList from './components/DocumentList';
-import SearchBar from './components/SearchBar';
+
+import DashboardLayout from './components/layout/DashboardLayout';
+import SearchPage from './pages/SearchPage';
+import DocumentsPage from './pages/DocumentsPage';
+import EvaluationPage from './pages/EvaluationPage';
 
 function App() {
-  const [status, setStatus] = useState('Checking backend...');
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [status, setStatus] = useState('checking');
 
   useEffect(() => {
+    const backendUrl =
+      import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
     axios
-  .get(`${import.meta.env.VITE_API_URL}/health`)
-      .then((response) => setStatus(response.data))
-      .catch(() => setStatus('Backend not reachable'));
+      .get(`${backendUrl}/health`)
+      .then(() => setStatus('connected'))
+      .catch(() => setStatus('disconnected'));
   }, []);
 
-  const handleUploadComplete = () => {
-    setRefreshKey((prev) => prev + 1);
-  };
-
   return (
-    <div style={{ fontFamily: 'sans-serif', padding: '2rem' }}>
-      <h1>Company Knowledge Search Engine</h1>
-      <p>Backend health check: <strong>{status}</strong></p>
-      <UploadForm onUploadComplete={handleUploadComplete} />
-      <DocumentList refreshKey={refreshKey} />
-      <hr />
-      <SearchBar />
-    </div>
+    <BrowserRouter>
+      <Routes>
+
+        <Route element={<DashboardLayout status={status} />}>
+
+          <Route index element={<SearchPage />} />
+
+          <Route
+            path="documents"
+            element={<DocumentsPage />}
+          />
+
+          <Route
+            path="evaluation"
+            element={<EvaluationPage />}
+          />
+
+          <Route
+            path="*"
+            element={<Navigate to="/" replace />}
+          />
+
+        </Route>
+
+      </Routes>
+    </BrowserRouter>
   );
 }
 
