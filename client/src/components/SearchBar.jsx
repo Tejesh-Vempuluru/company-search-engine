@@ -4,42 +4,12 @@ import {
   Search,
   Sparkles,
   LoaderCircle,
-  FileText,
   AlertCircle
 } from 'lucide-react';
 
 import api from '../api';
 import SearchModeToggle from './SearchModeToggle';
-
-function highlightMatches(text, query) {
-  const words = query.trim().split(/\s+/).filter(Boolean);
-
-  if (words.length === 0) return text;
-
-  const escaped = words.map((word) =>
-    word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  );
-
-  const pattern = new RegExp(
-    `(${escaped.join('|')})`,
-    'gi'
-  );
-
-  const parts = text.split(pattern);
-
-  return parts.map((part, index) =>
-    index % 2 === 1 ? (
-      <mark
-        key={index}
-        className="rounded bg-yellow-200 text-slate-900"
-      >
-        {part}
-      </mark>
-    ) : (
-      part
-    )
-  );
-}
+import SearchResultCard from './SearchResultCard';
 
 function SearchBar() {
   const [query, setQuery] = useState('');
@@ -50,12 +20,7 @@ function SearchBar() {
   const [error, setError] = useState('');
   const [hasSearched, setHasSearched] = useState(false);
 
-  const descriptions = {
-    keyword: 'Find exact words in your documents.',
-    semantic: 'Find relevant information based on meaning.',
-    hybrid: 'Combine keyword and semantic search.'
-  };
-
+  // Handle search request
   const handleSearch = async (e) => {
     e.preventDefault();
 
@@ -64,47 +29,59 @@ function SearchBar() {
     setSearching(true);
     setError('');
     setResults([]);
-    setHasSearched(false);
+    setHasSearched(true);
     setSearchedQuery(query.trim());
 
-    const endpoint =
-      mode === 'semantic'
-        ? '/search/semantic'
-        : '/search';
-
     try {
+      const endpoint =
+        mode === 'semantic'
+          ? '/search/semantic'
+          : '/search';
+
       const response = await api.post(endpoint, {
         query: query.trim()
       });
 
       setResults(response.data);
-      setHasSearched(true);
-    } catch {
-      setError('Search failed. Please try again.');
+
+    } catch (err) {
+      setError(
+        err.response?.data?.error ||
+        'Search failed. Please try again.'
+      );
     } finally {
       setSearching(false);
     }
   };
 
+  // Handle retrieval mode change
   const handleModeChange = (newMode) => {
+    if (searching || newMode === 'hybrid') return;
+
     setMode(newMode);
     setResults([]);
-    setHasSearched(false);
     setError('');
+    setHasSearched(false);
+    setSearchedQuery('');
   };
 
   return (
     <div className="space-y-6">
 
-      {/* Main search panel */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      {/* Search panel */}
+      <div className="rounded-2xl border border-slate-200
+        bg-white p-6 shadow-sm">
 
         {/* Search Documents and Ask AI tabs */}
-        <div className="mb-5 grid grid-cols-2 gap-2">
+        <div className="mb-6 flex flex-wrap items-center
+          gap-2 border-b border-slate-200 pb-4">
 
           <button
             type="button"
-            className="flex items-center justify-center gap-2 rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-700"
+            className="flex items-center gap-2 rounded-lg
+              border-0 bg-blue-50 px-4 py-2.5
+              text-sm font-semibold text-blue-700
+              hover:bg-blue-100"
           >
             <Search size={18} />
             Search Documents
@@ -113,11 +90,19 @@ function SearchBar() {
           <button
             type="button"
             disabled
-            title="Available after RAG implementation"
-            className="flex cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-slate-50 px-4 py-3 text-sm font-medium text-slate-400"
+            title="Ask AI will be available after RAG integration"
+            className="flex cursor-not-allowed items-center
+              gap-2 rounded-lg border-0 bg-slate-50
+              px-4 py-2.5 text-sm font-medium
+              text-slate-400"
           >
             <Sparkles size={18} />
             Ask AI
+
+            <span className="rounded-full bg-slate-200
+              px-2 py-0.5 text-xs text-slate-500">
+              Soon
+            </span>
           </button>
 
         </div>
@@ -125,10 +110,16 @@ function SearchBar() {
         {/* Search form */}
         <form
           onSubmit={handleSearch}
-          className="rounded-xl border border-slate-200 p-4 focus-within:border-blue-400"
+          className="space-y-5"
         >
 
-          <div className="flex items-center gap-3">
+          {/* Search input */}
+          <div className="flex items-center gap-3
+            rounded-xl border border-slate-300
+            bg-slate-50 px-4 py-2
+            focus-within:border-blue-500
+            focus-within:ring-2
+            focus-within:ring-blue-100">
 
             <Search
               size={22}
@@ -139,13 +130,24 @@ function SearchBar() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="What would you like to find?"
-              className="w-full bg-transparent py-3 text-base text-slate-900 outline-none placeholder:text-slate-400"
+              placeholder="Search your knowledge base..."
+              aria-label="Search your knowledge base"
+              disabled={searching}
+              className="min-w-0 flex-1 border-0
+                bg-transparent px-0 py-2 text-sm
+                text-slate-800 outline-none
+                placeholder:text-slate-400"
             />
 
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+          {/* Retrieval mode */}
+          <div className="space-y-3">
+
+            <p className="text-xs font-semibold uppercase
+              tracking-wider text-slate-500">
+              Retrieval Method
+            </p>
 
             <SearchModeToggle
               mode={mode}
@@ -153,33 +155,39 @@ function SearchBar() {
               disabled={searching}
             />
 
-            <button
-              type="submit"
-              disabled={searching || !query.trim()}
-              className="flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {searching ? (
-                <>
-                  <LoaderCircle
-                    size={17}
-                    className="animate-spin"
-                  />
-                  Searching...
-                </>
-              ) : (
-                <>
-                  <Search size={17} />
-                  Search
-                </>
-              )}
-            </button>
-
           </div>
-        </form>
 
-        <p className="mt-3 text-sm text-slate-500">
-          {descriptions[mode]}
-        </p>
+          {/* Search button */}
+          <button
+            type="submit"
+            disabled={searching || !query.trim()}
+            className="flex w-full items-center
+              justify-center gap-2 rounded-xl border-0
+              bg-blue-600 px-5 py-3 text-sm
+              font-semibold text-white
+              transition-colors hover:bg-blue-700
+              disabled:cursor-not-allowed
+              disabled:opacity-60"
+          >
+
+            {searching ? (
+              <>
+                <LoaderCircle
+                  size={18}
+                  className="animate-spin"
+                />
+                Searching...
+              </>
+            ) : (
+              <>
+                <Search size={18} />
+                Search
+              </>
+            )}
+
+          </button>
+
+        </form>
 
       </div>
 
@@ -187,123 +195,148 @@ function SearchBar() {
       {error && (
         <div
           role="alert"
-          className="flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          className="flex items-start gap-3 rounded-xl
+            border border-red-200 bg-red-50 p-4
+            text-sm text-red-700"
         >
-          <AlertCircle size={20} />
-          {error}
-        </div>
-      )}
 
-      {/* Initial empty state */}
-      {!hasSearched && !searching && !error && (
-        <div className="flex flex-col items-center py-16 text-center">
+          <AlertCircle
+            size={20}
+            className="shrink-0"
+          />
 
-          <div className="mb-4 rounded-full bg-slate-100 p-5">
-            <Search
-              size={32}
-              className="text-slate-400"
-            />
-          </div>
-
-          <h2 className="text-lg font-semibold text-slate-700">
-            Discover your knowledge base
-          </h2>
-
-          <p className="mt-2 text-sm text-slate-500">
-            Enter a query to start searching your documents.
-          </p>
+          <span>{error}</span>
 
         </div>
       )}
 
       {/* Loading state */}
       {searching && (
-        <div className="flex flex-col items-center py-16">
+        <div className="flex flex-col items-center
+          rounded-2xl border border-slate-200
+          bg-white py-12 shadow-sm">
 
           <LoaderCircle
             size={32}
             className="animate-spin text-blue-600"
           />
 
-          <p className="mt-4 text-sm text-slate-500">
-            Searching your knowledge base...
+          <h3 className="mt-4 font-semibold text-slate-700">
+            Searching your knowledge base
+          </h3>
+
+          <p className="mt-2 text-sm text-slate-500">
+            Finding relevant content from your documents...
           </p>
 
         </div>
       )}
 
-      {/* No results */}
-      {hasSearched && results.length === 0 && !error && (
-        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center">
+      {/* Initial empty state */}
+      {!hasSearched && !searching && !error && (
+        <div className="flex flex-col items-center
+          px-6 py-12 text-center">
 
-          <h2 className="font-semibold text-slate-700">
-            No results found
-          </h2>
+          <div className="mb-4 rounded-full
+            bg-slate-100 p-5">
 
-          <p className="mt-2 text-sm text-slate-500">
-            Try a different query or search method.
+            <Search
+              size={32}
+              className="text-slate-400"
+            />
+
+          </div>
+
+          <h3 className="text-lg font-semibold text-slate-700">
+            Search your knowledge base
+          </h3>
+
+          <p className="mt-2 max-w-md text-sm
+            leading-6 text-slate-500">
+            Enter a query to discover relevant information
+            from your uploaded documents.
           </p>
 
         </div>
+      )}
+
+      {/* No results state */}
+      {hasSearched &&
+        !searching &&
+        !error &&
+        results.length === 0 && (
+
+          <div className="flex flex-col items-center
+            rounded-2xl border border-slate-200
+            bg-white px-6 py-12 text-center shadow-sm">
+
+            <div className="mb-4 rounded-full
+              bg-slate-100 p-5">
+
+              <Search
+                size={32}
+                className="text-slate-400"
+              />
+
+            </div>
+
+            <h3 className="text-lg font-semibold text-slate-700">
+              No results found
+            </h3>
+
+            <p className="mt-2 max-w-md text-sm
+              leading-6 text-slate-500">
+              No relevant content was found for
+              {' "'}{searchedQuery}{'". '}
+              Try a different query or retrieval method.
+            </p>
+
+          </div>
       )}
 
       {/* Search results */}
-      {hasSearched && results.length > 0 && (
+      {!searching && !error && results.length > 0 && (
         <div className="space-y-4">
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Results heading */}
+          <div className="flex flex-wrap items-center
+            justify-between gap-3">
 
-            <h2 className="text-lg font-semibold text-slate-900">
-              Search Results
-            </h2>
+            <div>
 
-            <span className="text-sm text-slate-500">
-              {results.length} results found
+              <h2 className="text-lg font-semibold text-slate-900">
+                Search Results
+              </h2>
+
+              <p className="mt-1 text-sm text-slate-500">
+                {results.length}{' '}
+                {results.length === 1 ? 'result' : 'results'}
+                {' found for "'}{searchedQuery}{'"'}
+              </p>
+
+            </div>
+
+            <span className="rounded-full bg-blue-50
+              px-3 py-1.5 text-xs font-medium
+              text-blue-700">
+
+              {mode === 'semantic'
+                ? 'Semantic Search'
+                : 'Keyword Search'}
+
             </span>
 
           </div>
 
+          {/* Reusable result cards */}
           {results.map((result, index) => (
-            <article
-              key={result.chunk_id}
-              className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-            >
-
-              <div className="mb-4 flex flex-wrap items-center gap-3">
-
-                <div className="rounded-lg bg-blue-50 p-2 text-blue-600">
-                  <FileText size={20} />
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <h3 className="break-all text-sm font-semibold text-slate-800">
-                    {result.filename}
-                  </h3>
-
-                  <p className="text-xs text-slate-500">
-                    Result {index + 1}
-                  </p>
-                </div>
-
-                {mode === 'semantic' &&
-                  typeof result.score === 'number' && (
-                    <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700">
-                      Similarity: {result.score.toFixed(3)}
-                    </span>
-                  )}
-
-              </div>
-
-              <p className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-700">
-                {mode === 'keyword'
-                  ? highlightMatches(
-                      result.chunk_text,
-                      searchedQuery
-                    )
-                  : result.chunk_text}
-              </p>
-
-            </article>
+            <SearchResultCard
+              key={`${mode}-${searchedQuery}-${result.chunk_id}`}
+              result={result}
+              index={index}
+              mode={mode}
+              query={searchedQuery}
+            />
           ))}
 
         </div>
