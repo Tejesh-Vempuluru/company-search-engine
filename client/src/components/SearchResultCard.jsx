@@ -145,9 +145,8 @@ function SearchResultCard({ result, index, mode, query }) {
 
       {/* Retrieved content */}
       <div className="mt-4 border-t border-slate-100 pt-4">
-
-        <p className="whitespace-pre-wrap break-words
-          text-sm leading-7 text-slate-700">
+          <p className="whitespace-pre-wrap wrap-break-word
+                text-sm leading-7 text-slate-700">
 
           {mode === 'keyword'
             ? highlightMatches(displayedText, query)
