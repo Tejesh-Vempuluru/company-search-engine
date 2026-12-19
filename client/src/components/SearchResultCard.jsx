@@ -10,24 +10,17 @@ import {
 
 const PREVIEW_LENGTH = 350;
 
-function highlightMatches(text, query) {
-  if (!query.trim()) return text;
+function highlightMatches(text, terms) {
+  if (!terms || terms.length === 0) return text;
 
-  const words = query.trim().split(/\s+/);
-
-  const escapedWords = words.map((word) =>
-    word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const termSet = new Set(
+    terms.map(term => term.toLowerCase())
   );
 
-  const pattern = new RegExp(
-    `(${escapedWords.join('|')})`,
-    'gi'
-  );
+  const parts = text.split(/([\p{L}\p{N}]+)/gu);
 
-  return text.split(pattern).map((part, index) => {
-    const isMatch = words.some(
-      (word) => word.toLowerCase() === part.toLowerCase()
-    );
+  return parts.map((part, index) => {
+    const isMatch = termSet.has(part.toLowerCase());
 
     return isMatch ? (
       <mark
@@ -42,7 +35,7 @@ function highlightMatches(text, query) {
   });
 }
 
-function SearchResultCard({ result, index, mode, query }) {
+function SearchResultCard({ result, index, mode }) {
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
@@ -61,7 +54,8 @@ function SearchResultCard({ result, index, mode, query }) {
 
   const fullText = result.chunk_text;
 
-  const isLongContent = fullText.length > PREVIEW_LENGTH;
+  const isLongContent =
+    fullText.length > PREVIEW_LENGTH;
 
   const previewText = isLongContent
     ? fullText.slice(0, PREVIEW_LENGTH).trimEnd() + '...'
@@ -71,6 +65,14 @@ function SearchResultCard({ result, index, mode, query }) {
     ? fullText
     : previewText;
 
+  const rank = result.rank ?? index + 1;
+
+  const isKeyword = mode === 'keyword';
+
+  const isSemantic = mode === 'semantic';
+
+  const hasScore = Number.isFinite(result.score);
+
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(fullText);
@@ -79,6 +81,7 @@ function SearchResultCard({ result, index, mode, query }) {
       setCopyError(false);
 
       setTimeout(() => setCopied(false), 2000);
+
     } catch {
       setCopyError(true);
     }
@@ -106,8 +109,8 @@ function SearchResultCard({ result, index, mode, query }) {
 
           <div className="mt-1 flex flex-wrap items-center gap-2">
 
-            <span className="text-xs text-slate-500">
-              Result #{index + 1}
+            <span className="text-xs font-medium text-slate-500">
+              Rank #{rank}
             </span>
 
             <span className="text-xs text-slate-300">
@@ -118,38 +121,76 @@ function SearchResultCard({ result, index, mode, query }) {
               {fileType} document
             </span>
 
+            {Number.isInteger(result.chunk_index) && (
+              <>
+                <span className="text-xs text-slate-300">
+                  •
+                </span>
+
+                <span className="text-xs text-slate-500">
+                  Chunk {result.chunk_index + 1}
+                </span>
+              </>
+            )}
+
           </div>
 
         </div>
 
       </div>
 
+      {/* Keyword relevance score */}
+      {isKeyword && hasScore && (
+
+        <div className="mt-4 flex items-center
+          justify-between rounded-lg bg-slate-50
+          px-3 py-2">
+
+          <span
+            title="Sign-reversed BM25 score. Higher is better within this search."
+            className="text-xs font-medium text-slate-500"
+          >
+            BM25 relevance
+          </span>
+
+          <span className="text-sm font-semibold text-blue-600">
+            {result.score.toFixed(4)}
+          </span>
+
+        </div>
+
+      )}
+
       {/* Semantic similarity */}
-      {mode === 'semantic' &&
-        Number.isFinite(result.score) && (
+      {isSemantic && hasScore && (
 
-          <div className="mt-4 flex items-center
-            justify-between rounded-lg bg-slate-50
-            px-3 py-2">
+        <div className="mt-4 flex items-center
+          justify-between rounded-lg bg-slate-50
+          px-3 py-2">
 
-            <span className="text-xs font-medium text-slate-500">
-              Semantic similarity
-            </span>
+          <span className="text-xs font-medium text-slate-500">
+            Semantic similarity
+          </span>
 
-            <span className="text-sm font-semibold text-blue-600">
-              {result.score.toFixed(3)}
-            </span>
+          <span className="text-sm font-semibold text-blue-600">
+            {result.score.toFixed(3)}
+          </span>
 
-          </div>
+        </div>
+
       )}
 
       {/* Retrieved content */}
       <div className="mt-4 border-t border-slate-100 pt-4">
-          <p className="whitespace-pre-wrap wrap-break-word
-                text-sm leading-7 text-slate-700">
 
-          {mode === 'keyword'
-            ? highlightMatches(displayedText, query)
+        <p className="whitespace-pre-wrap wrap-break-word
+          text-sm leading-7 text-slate-700">
+
+          {isKeyword
+            ? highlightMatches(
+                displayedText,
+                result.matched_query_terms
+              )
             : displayedText}
 
         </p>
@@ -161,15 +202,19 @@ function SearchResultCard({ result, index, mode, query }) {
         justify-between gap-3">
 
         {isLongContent ? (
+
           <button
             type="button"
             aria-expanded={expanded}
-            onClick={() => setExpanded((previous) => !previous)}
+            onClick={() =>
+              setExpanded(previous => !previous)
+            }
             className="flex items-center gap-1 rounded-md
               border-0 bg-transparent px-0 py-1
               text-sm font-medium text-blue-600
               hover:bg-transparent hover:text-blue-800"
           >
+
             {expanded ? (
               <>
                 Show less
@@ -181,7 +226,9 @@ function SearchResultCard({ result, index, mode, query }) {
                 <ChevronDown size={16} />
               </>
             )}
+
           </button>
+
         ) : (
           <span />
         )}
@@ -194,6 +241,7 @@ function SearchResultCard({ result, index, mode, query }) {
             text-xs font-medium text-slate-600
             hover:bg-slate-50"
         >
+
           {copied ? (
             <>
               <Check size={15} className="text-green-600" />
@@ -205,6 +253,7 @@ function SearchResultCard({ result, index, mode, query }) {
               Copy text
             </>
           )}
+
         </button>
 
       </div>

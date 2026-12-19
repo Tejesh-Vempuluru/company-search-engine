@@ -1,5 +1,6 @@
 const Database = require('better-sqlite3');
 const path = require('path');
+const { initializeFTS } = require('./utils/initializeFTS');
 
 const db = new Database(
   path.join(__dirname, 'database.db')
@@ -107,5 +108,8 @@ const migrateDatabase = db.transaction(() => {
 });
 
 migrateDatabase();
+
+// Initialize the full-text search index
+initializeFTS(db);
 
 module.exports = db;

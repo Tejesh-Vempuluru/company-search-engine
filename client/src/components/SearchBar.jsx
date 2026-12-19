@@ -319,10 +319,10 @@ function SearchBar() {
             <span className="rounded-full bg-blue-50
               px-3 py-1.5 text-xs font-medium
               text-blue-700">
-
-              {mode === 'semantic'
-                ? 'Semantic Search'
-                : 'Keyword Search'}
+      
+      {mode === 'semantic'
+       ? 'Semantic Search'
+       : 'Keyword Search (BM25)'}
 
             </span>
 
@@ -330,13 +330,12 @@ function SearchBar() {
 
           {/* Reusable result cards */}
           {results.map((result, index) => (
-            <SearchResultCard
-              key={`${mode}-${searchedQuery}-${result.chunk_id}`}
-              result={result}
-              index={index}
-              mode={mode}
-              query={searchedQuery}
-            />
+           <SearchResultCard
+          key={`${mode}-${searchedQuery}-${result.chunk_id}`}
+          result={result}
+          index={index}
+          mode={mode}
+        />
           ))}
 
         </div>
