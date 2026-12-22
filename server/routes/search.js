@@ -1,20 +1,15 @@
+
 const express = require('express');
-const db = require('../db');
-
-const { embed } = require('../embedder');
-
-const {
-    cosineSimilarity
-} = require('../utils/cosineSimilarity');
 
 const {
     keywordSearch
 } = require('../services/keywordSearch');
 
-const router = express.Router();
+const {
+    semanticSearch
+} = require('../services/semanticSearch');
 
-const SIMILARITY_THRESHOLD = 0.3;
-const TOP_N = 10;
+const router = express.Router();
 
 
 // ========================================
@@ -46,58 +41,25 @@ router.post('/search', (req, res) => {
 
 
 // ========================================
-// SEMANTIC SEARCH — EXISTING IMPLEMENTATION
+// SEMANTIC SEARCH — QDRANT
 // ========================================
 
 router.post('/search/semantic', async (req, res) => {
-    const { query } = req.body || {};
-
-    if (
-        typeof query !== 'string' ||
-        !query.trim()
-    ) {
-        return res.status(400).json({
-            error: 'Query is required.'
-        });
-    }
+    const { query, limit } = req.body || {};
 
     try {
-        const queryEmbedding = await embed(query);
+        const result = await semanticSearch(
+            query,
+            limit
+        );
 
-        const chunks = db.prepare(`
-            SELECT
-                chunks.id AS chunk_id,
-                chunks.chunk_text,
-                chunks.embedding,
-                documents.id AS document_id,
-                documents.filename
-            FROM chunks
-            JOIN documents
-                ON documents.id = chunks.document_id
-            WHERE chunks.embedding IS NOT NULL
-        `).all();
+        if (!result.success) {
+            return res.status(400).json({
+                error: result.error
+            });
+        }
 
-        const scored = chunks
-            .map(chunk => ({
-                chunk_id: chunk.chunk_id,
-                chunk_text: chunk.chunk_text,
-                document_id: chunk.document_id,
-                filename: chunk.filename,
-                score: cosineSimilarity(
-                    queryEmbedding,
-                    JSON.parse(chunk.embedding)
-                )
-            }))
-            .filter(
-                result =>
-                    result.score >= SIMILARITY_THRESHOLD
-            )
-            .sort(
-                (a, b) => b.score - a.score
-            )
-            .slice(0, TOP_N);
-
-        return res.json(scored);
+        return res.json(result.results);
 
     } catch (error) {
         console.error('Semantic search error:', error);

@@ -12,3 +12,4 @@ build/
 server/retrievalComparison*.txt
 # Generated keyword search comparison reports
 server/keywordSearchComparison*.txt
+server/semanticSearchComparison*.txt
