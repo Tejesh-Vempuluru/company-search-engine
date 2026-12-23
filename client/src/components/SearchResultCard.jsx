@@ -68,10 +68,22 @@ function SearchResultCard({ result, index, mode }) {
   const rank = result.rank ?? index + 1;
 
   const isKeyword = mode === 'keyword';
-
   const isSemantic = mode === 'semantic';
+  const isHybrid = mode === 'hybrid';
 
   const hasScore = Number.isFinite(result.score);
+
+  const sourceLabels = {
+    both: 'Keyword + Semantic',
+    keyword: 'Keyword only',
+    semantic: 'Semantic only'
+  };
+
+  const sourceColors = {
+    both: 'bg-green-100 text-green-700',
+    keyword: 'bg-blue-100 text-blue-700',
+    semantic: 'bg-purple-100 text-purple-700'
+  };
 
   const handleCopy = async () => {
     try {
@@ -180,13 +192,113 @@ function SearchResultCard({ result, index, mode }) {
 
       )}
 
+      {/* Hybrid retrieval information */}
+      {isHybrid && (
+
+        <div className="mt-4 space-y-3
+          rounded-lg bg-slate-50 p-3">
+
+          <div className="flex flex-wrap items-center
+            justify-between gap-2">
+
+            <div className="flex items-center gap-2">
+
+              <span
+                title="Reciprocal Rank Fusion score. This is a ranking score, not a confidence percentage."
+                className="text-xs font-medium text-slate-500"
+              >
+                RRF score
+              </span>
+
+              {Number.isFinite(result.rrf_score) && (
+                <span className="text-sm font-semibold text-blue-600">
+                  {result.rrf_score.toFixed(6)}
+                </span>
+              )}
+
+            </div>
+
+            {sourceLabels[result.matched_by] && (
+              <span className={`rounded-full px-2.5 py-1
+                text-xs font-medium
+                ${sourceColors[result.matched_by]}`}>
+                {sourceLabels[result.matched_by]}
+              </span>
+            )}
+
+          </div>
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+
+            {/* Keyword ranking information */}
+            <div className="rounded-lg border
+              border-slate-200 bg-white p-3">
+
+              <p className="text-xs font-medium text-slate-500">
+                Keyword Search
+              </p>
+
+              {Number.isInteger(result.keyword_rank) ? (
+                <>
+                  <p className="mt-1 text-sm font-semibold text-slate-800">
+                    Rank #{result.keyword_rank}
+                  </p>
+
+                  {Number.isFinite(result.keyword_score) && (
+                    <p className="mt-1 text-xs text-slate-500">
+                      BM25: {result.keyword_score.toFixed(4)}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className="mt-1 text-xs text-slate-400">
+                  Not retrieved
+                </p>
+              )}
+
+            </div>
+
+            {/* Semantic ranking information */}
+            <div className="rounded-lg border
+              border-slate-200 bg-white p-3">
+
+              <p className="text-xs font-medium text-slate-500">
+                Semantic Search
+              </p>
+
+              {Number.isInteger(result.semantic_rank) ? (
+                <>
+                  <p className="mt-1 text-sm font-semibold text-slate-800">
+                    Rank #{result.semantic_rank}
+                  </p>
+
+                  {Number.isFinite(result.semantic_score) && (
+                    <p className="mt-1 text-xs text-slate-500">
+                      Similarity: {result.semantic_score.toFixed(3)}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className="mt-1 text-xs text-slate-400">
+                  Not retrieved
+                </p>
+              )}
+
+            </div>
+
+          </div>
+
+        </div>
+
+      )}
+
       {/* Retrieved content */}
       <div className="mt-4 border-t border-slate-100 pt-4">
 
         <p className="whitespace-pre-wrap wrap-break-word
           text-sm leading-7 text-slate-700">
 
-          {isKeyword
+          {(isKeyword || isHybrid)
             ? highlightMatches(
                 displayedText,
                 result.matched_query_terms

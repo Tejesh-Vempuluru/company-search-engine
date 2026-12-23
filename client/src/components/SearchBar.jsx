@@ -14,7 +14,7 @@ import SearchResultCard from './SearchResultCard';
 function SearchBar() {
   const [query, setQuery] = useState('');
   const [searchedQuery, setSearchedQuery] = useState('');
-  const [mode, setMode] = useState('keyword');
+ const [mode, setMode] = useState('hybrid');
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState('');
@@ -33,10 +33,13 @@ function SearchBar() {
     setSearchedQuery(query.trim());
 
     try {
-      const endpoint =
-        mode === 'semantic'
-          ? '/search/semantic'
-          : '/search';
+      const endpoints = {
+  keyword: '/search',
+  semantic: '/search/semantic',
+  hybrid: '/search/hybrid'
+};
+
+const endpoint = endpoints[mode];
 
       const response = await api.post(endpoint, {
         query: query.trim()
@@ -55,15 +58,15 @@ function SearchBar() {
   };
 
   // Handle retrieval mode change
-  const handleModeChange = (newMode) => {
-    if (searching || newMode === 'hybrid') return;
+const handleModeChange = (newMode) => {
+  if (searching || newMode === mode) return;
 
-    setMode(newMode);
-    setResults([]);
-    setError('');
-    setHasSearched(false);
-    setSearchedQuery('');
-  };
+  setMode(newMode);
+  setResults([]);
+  setError('');
+  setHasSearched(false);
+  setSearchedQuery('');
+};
 
   return (
     <div className="space-y-6">
@@ -320,9 +323,11 @@ function SearchBar() {
               px-3 py-1.5 text-xs font-medium
               text-blue-700">
       
-      {mode === 'semantic'
-       ? 'Semantic Search'
-       : 'Keyword Search (BM25)'}
+    {{
+  keyword: 'Keyword Search (BM25)',
+  semantic: 'Semantic Search',
+  hybrid: 'Hybrid Search (RRF)'
+}[mode]}
 
             </span>
 

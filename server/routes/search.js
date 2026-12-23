@@ -1,6 +1,6 @@
 
 const express = require('express');
-
+const { hybridSearch } = require('../services/hybridSearch');
 const {
     keywordSearch
 } = require('../services/keywordSearch');
@@ -70,4 +70,40 @@ router.post('/search/semantic', async (req, res) => {
     }
 });
 
+// Hybrid search using BM25 + Semantic Search + RRF.
+router.post('/search/hybrid', async (req, res) => {
+    try {
+        const { query, limit } = req.body || {};
+
+        const response = await hybridSearch(
+            query,
+            limit
+        );
+
+        if (!response.success) {
+            return res.status(400).json({
+                error: response.error
+            });
+        }
+
+        console.log(
+            'Hybrid search statistics:',
+            response.stats
+        );
+
+        return res.json(response.results);
+
+    } catch (error) {
+        console.error(
+            'Hybrid search error:',
+            error.message
+        );
+
+        return res.status(500).json({
+            error: 'Hybrid search failed.'
+        });
+    }
+});
+
 module.exports = router;
+
