@@ -67,9 +67,11 @@ function SearchResultCard({ result, index, mode }) {
 
   const rank = result.rank ?? index + 1;
 
-  const isKeyword = mode === 'keyword';
-  const isSemantic = mode === 'semantic';
-  const isHybrid = mode === 'hybrid';
+const isKeyword = mode === 'keyword';
+const isSemantic = mode === 'semantic';
+const isHybrid = mode === 'hybrid';
+
+const isReranked = result.search_type === 'reranked';
 
   const hasScore = Number.isFinite(result.score);
 
@@ -191,6 +193,88 @@ function SearchResultCard({ result, index, mode }) {
         </div>
 
       )}
+         
+{/* Cross-Encoder reranking information */}
+{isReranked && (
+  <div className="mt-4 space-y-3 rounded-lg
+    border border-blue-100 bg-blue-50/60 p-3">
+
+    <div className="flex flex-wrap items-center
+      justify-between gap-2">
+
+      <span
+        title="Raw Cross-Encoder relevance score.
+          Higher is better within this search.
+          This is not a confidence percentage."
+        className="text-xs font-semibold text-blue-700"
+      >
+        Cross-Encoder relevance
+      </span>
+
+      {Number.isFinite(result.rerank_score) && (
+        <span className="text-sm font-bold text-blue-700">
+          {result.rerank_score.toFixed(4)}
+        </span>
+      )}
+
+    </div>
+
+    <div className="flex flex-wrap items-center
+      justify-between gap-3">
+
+      <div className="flex items-center gap-2
+        text-xs font-medium text-slate-600">
+
+        {Number.isInteger(result.previous_rank) && (
+          <span>
+            Hybrid rank #{result.previous_rank}
+          </span>
+        )}
+
+        <span className="text-slate-400">
+          →
+        </span>
+
+        <span className="font-semibold text-slate-800">
+          Final rank #{rank}
+        </span>
+
+      </div>
+
+      {Number.isInteger(result.rank_change) && (
+        <span
+          className={`rounded-full px-2.5 py-1
+            text-xs font-medium
+            ${
+              result.rank_change > 0
+                ? 'bg-green-100 text-green-700'
+                : result.rank_change < 0
+                  ? 'bg-amber-100 text-amber-700'
+                  : 'bg-slate-100 text-slate-600'
+            }`}
+        >
+
+          {result.rank_change > 0
+            ? `↑ ${result.rank_change} ${
+                result.rank_change === 1
+                  ? 'position'
+                  : 'positions'
+              }`
+            : result.rank_change < 0
+              ? `↓ ${Math.abs(result.rank_change)} ${
+                  result.rank_change === -1
+                    ? 'position'
+                    : 'positions'
+                }`
+              : 'Rank unchanged'}
+
+        </span>
+      )}
+
+    </div>
+
+  </div>
+)}
 
       {/* Hybrid retrieval information */}
       {isHybrid && (

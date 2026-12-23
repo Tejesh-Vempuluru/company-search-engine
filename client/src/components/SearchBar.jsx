@@ -15,6 +15,7 @@ function SearchBar() {
   const [query, setQuery] = useState('');
   const [searchedQuery, setSearchedQuery] = useState('');
  const [mode, setMode] = useState('hybrid');
+const [rerankingEnabled, setRerankingEnabled] = useState(true);
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState('');
@@ -33,10 +34,12 @@ function SearchBar() {
     setSearchedQuery(query.trim());
 
     try {
-      const endpoints = {
+     const endpoints = {
   keyword: '/search',
   semantic: '/search/semantic',
-  hybrid: '/search/hybrid'
+  hybrid: rerankingEnabled
+    ? '/search/reranked'
+    : '/search/hybrid'
 };
 
 const endpoint = endpoints[mode];
@@ -62,6 +65,17 @@ const handleModeChange = (newMode) => {
   if (searching || newMode === mode) return;
 
   setMode(newMode);
+  setResults([]);
+  setError('');
+  setHasSearched(false);
+  setSearchedQuery('');
+};
+
+const handleRerankingChange = () => {
+  if (searching) return;
+
+  setRerankingEnabled(previous => !previous);
+
   setResults([]);
   setError('');
   setHasSearched(false);
@@ -157,6 +171,59 @@ const handleModeChange = (newMode) => {
               onChange={handleModeChange}
               disabled={searching}
             />
+               
+{mode === 'hybrid' && (
+  <div className="flex items-center justify-between
+    gap-4 rounded-xl border border-slate-200
+    bg-slate-50 p-4">
+
+    <div className="min-w-0">
+
+      <p className="text-sm font-semibold text-slate-700">
+        Cross-Encoder reranking
+      </p>
+
+      <p className="mt-1 text-xs leading-5 text-slate-500">
+        Reorder retrieved chunks using query-passage
+        relevance scoring.
+      </p>
+
+    </div>
+
+    <button
+      type="button"
+      role="switch"
+      aria-label="Cross-Encoder reranking"
+      aria-checked={rerankingEnabled}
+      disabled={searching}
+      onClick={handleRerankingChange}
+      className={`relative h-6 w-11 shrink-0
+        rounded-full border-0 p-0
+        transition-colors
+        disabled:cursor-not-allowed
+        disabled:opacity-60
+        ${
+          rerankingEnabled
+            ? 'bg-blue-600 hover:bg-blue-700'
+            : 'bg-slate-300 hover:bg-slate-400'
+        }`}
+    >
+
+      <span
+        className={`absolute left-1 top-1
+          h-4 w-4 rounded-full bg-white
+          shadow-sm transition-transform
+          ${
+            rerankingEnabled
+              ? 'translate-x-5'
+              : 'translate-x-0'
+          }`}
+      />
+
+    </button>
+
+  </div>
+)}
 
           </div>
 
@@ -229,7 +296,9 @@ const handleModeChange = (newMode) => {
           </h3>
 
           <p className="mt-2 text-sm text-slate-500">
-            Finding relevant content from your documents...
+            {mode === 'hybrid' && rerankingEnabled
+  ? 'Retrieving and reranking relevant document chunks...'
+  : 'Finding relevant content from your documents...'}
           </p>
 
         </div>
@@ -323,10 +392,12 @@ const handleModeChange = (newMode) => {
               px-3 py-1.5 text-xs font-medium
               text-blue-700">
       
-    {{
+  {{
   keyword: 'Keyword Search (BM25)',
   semantic: 'Semantic Search',
-  hybrid: 'Hybrid Search (RRF)'
+  hybrid: rerankingEnabled
+    ? 'Hybrid Search + Cross-Encoder'
+    : 'Hybrid Search (RRF)'
 }[mode]}
 
             </span>
@@ -336,7 +407,7 @@ const handleModeChange = (newMode) => {
           {/* Reusable result cards */}
           {results.map((result, index) => (
            <SearchResultCard
-          key={`${mode}-${searchedQuery}-${result.chunk_id}`}
+         key={`${result.search_type}-${searchedQuery}-${result.chunk_id}`}
           result={result}
           index={index}
           mode={mode}

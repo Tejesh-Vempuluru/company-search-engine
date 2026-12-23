@@ -1,6 +1,7 @@
 
 const express = require('express');
 const { hybridSearch } = require('../services/hybridSearch');
+const { rerankedSearch } = require('../services/rerankedSearch');
 const {
     keywordSearch
 } = require('../services/keywordSearch');
@@ -105,5 +106,41 @@ router.post('/search/hybrid', async (req, res) => {
     }
 });
 
+
+router.post('/search/reranked', async (req, res) => {
+  try {
+    const { query, limit } = req.body || {};
+
+    const response = await rerankedSearch(
+      query,
+      limit
+    );
+
+    if (!response.success) {
+      return res.status(400).json({
+        error: response.error
+      });
+    }
+
+    console.log(
+      'Reranked search statistics:',
+      response.stats
+    );
+
+    return res.json(response.results);
+
+  } catch (error) {
+    console.error(
+      'Reranked search error:',
+      error.message
+    );
+
+    return res.status(500).json({
+      error: 'Reranked search failed.'
+    });
+  }
+});
+
 module.exports = router;
+
 
