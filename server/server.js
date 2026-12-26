@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const askRoutes = require('./routes/ask');
 
 const uploadRouter = require('./routes/upload');
 const documentsRouter = require('./routes/documents');
@@ -18,6 +19,7 @@ app.get('/health', (req, res) => {
 app.use('/api', uploadRouter);
 app.use('/api', documentsRouter);
 app.use('/api', searchRouter);
+app.use('/api', askRoutes);
 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);

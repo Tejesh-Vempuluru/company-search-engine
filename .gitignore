@@ -16,3 +16,5 @@ server/semanticSearchComparison*.txt
 # Generated hybrid search comparison reports
 server/hybridSearchComparison*.txt
 server/rerankedSearchComparison*.txt
+server/ragBenchmarkReport*.txt
+server/ragQualityReport*.txt
